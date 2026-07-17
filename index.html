@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>萌娃辅食日记</title>
+    <style>
+        :root {
+            --bg-color: #f7f9fa;
+            --card-bg: #ffffff;
+            --text-color: #2c3e50;
+            --color-grain: #FFF2CC;  /* 谷物主食 - 浅黄 */
+            --color-veg: #E2F0D9;    /* 蔬菜类 - 浅绿 */
+            --color-meat: #FCE4D6;   /* 肉蛋水产 - 浅粉红 */
+            --color-fruit: #E8D8F8;  /* 水果类 - 浅紫 */
+            --color-dairy: #DDEBF7;  /* 奶类豆制品 - 浅蓝 */
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+        body { background-color: var(--bg-color); color: var(--text-color); padding: 16px; padding-bottom: 100px; }
+        header { text-align: center; margin-bottom: 20px; }
+        header h1 { font-size: 1.5rem; color: #4a5568; }
+        .record-card { background: var(--card-bg); border-radius: 16px; padding: 16px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .form-group { margin-bottom: 12px; }
+        label { display: block; font-size: 0.85rem; color: #718096; margin-bottom: 6px; font-weight: bold; }
+        input[type="text"], select, input[type="date"] { width: 100%; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 1rem; outline: none; background-color: #f8fafc; }
+        .category-preview { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 8px; }
+        .color-dot { height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 0.7rem; cursor: pointer; border: 2px solid transparent; opacity: 0.6; transition: all 0.2s; }
+        .color-dot.active { border-color: #4a5568; opacity: 1; font-weight: bold; transform: scale(1.05); }
+        .btn-submit { width: 100%; background: #4a5568; color: white; border: none; padding: 12px; border-radius: 8px; font-size: 1rem; font-weight: bold; cursor: pointer; margin-top: 8px; }
+        .history-title { font-size: 1.1rem; margin-bottom: 12px; color: #4a5568; }
+        .log-item { display: flex; justify-content: space-between; align-items: center; padding: 14px; border-radius: 12px; margin-bottom: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.02); }
+        .log-info h4 { font-size: 1.05rem; margin-bottom: 4px; }
+        .log-info span { font-size: 0.75rem; color: #718096; }
+        .log-actions { display: flex; align-items: center; gap: 12px; }
+        .reaction-badge { padding: 4px 8px; border-radius: 20px; font-size: 0.75rem; font-weight: bold; }
+        .reaction-none { background: rgba(255,255,255,0.6); color: #4a5568; }
+        .reaction-alert { background: #fed7d7; color: #c53030; }
+        .btn-delete { background: none; border: none; color: #a0aec0; font-size: 1.2rem; cursor: pointer; }
+        .empty-state { text-align: center; padding: 40px 20px; color: #a0aec0; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>👶 萌娃辅食色彩日记</h1>
+    </header>
+    <div class="record-card">
+        <div class="form-group">
+            <label>食物名称</label>
+            <input type="text" id="foodName" placeholder="例如：西兰花泥、牛肉粥..." required>
+        </div>
+        <div class="form-group">
+            <label>食物类别（同品类同颜色）</label>
+            <div class="category-preview" id="categoryContainer">
+                <div class="color-dot active" data-type="grain" style="background-color: var(--color-grain);">主食</div>
+                <div class="color-dot" data-type="veg" style="background-color: var(--color-veg);">蔬菜</div>
+                <div class="color-dot" data-type="meat" style="background-color: var(--color-meat);">肉蛋</div>
+                <div class="color-dot" data-type="fruit" style="background-color: var(--color-fruit);">水果</div>
+                <div class="color-dot" data-type="dairy" style="background-color: var(--color-dairy);">奶豆</div>
+            </div>
+        </div>
+        <div class="form-group" style="margin-top: 16px;">
+            <label>身体反应</label>
+            <select id="reaction">
+                <option value="normal">无过敏，情况良好 😊</option>
+                <option value="allergy">疑似过敏（红疹/腹泻等） ⚠️</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>记录日期</label>
+            <input type="date" id="recordDate">
+        </div>
+        <button class="btn-submit" onclick="addRecord()">添加记录</button>
+    </div>
+    <h3 class="history-title">📅 辅食记录历史</h3>
+    <div id="logList"></div>
+    <script>
+        document.getElementById('recordDate').valueAsDate = new Date();
+        const colorMap = { grain: 'var(--color-grain)', veg: 'var(--color-veg)', meat: 'var(--color-meat)', fruit: 'var(--color-fruit)', dairy: 'var(--color-dairy)' };
+        let selectedType = 'grain';
+        const dots = document.querySelectorAll('.color-dot');
+        dots.forEach(dot => {
+            dot.addEventListener('click', () => {
+                dots.forEach(d => d.classList.remove('active'));
+                dot.classList.add('active');
+                selectedType = dot.dataset.type;
+            });
+        });
+        let foodLogs = JSON.parse(localStorage.getItem('babyFoodLogs')) || [];
+        function renderLogs() {
+            const logList = document.getElementById('logList');
+            logList.innerHTML = '';
+            if (foodLogs.length === 0) {
+                logList.innerHTML = '<div class="empty-state">还没有记录哦，开始记一笔吧！</div>';
+                return;
+            }
+            const sortedLogs = [...foodLogs].sort((a, b) => new Date(b.date) - new Date(a.date));
+            sortedLogs.forEach(log => {
+                const item = document.createElement('div');
+                item.className = 'log-item';
+                item.style.backgroundColor = colorMap[log.type] || '#ffffff';
+                const reactionText = log.reaction === 'allergy' ? '疑似过敏 ⚠️' : '正常';
+                const reactionClass = log.reaction === 'allergy' ? 'reaction-alert' : 'reaction-none';
+                item.innerHTML = `
+                    <div class="log-info">
+                        <h4>${escapeHtml(log.name)}</h4>
+                        <span>📅 ${log.date}</span>
+                    </div>
+                    <div class="log-actions">
+                        <span class="reaction-badge ${reactionClass}">${reactionText}</span>
+                        <button class="btn-delete" onclick="deleteRecord('${log.id}')">✕</button>
+                    </div>
+                `;
+                logList.appendChild(item);
+            });
+        }
+        function addRecord() {
+            const nameInput = document.getElementById('foodName');
+            const reactionInput = document.getElementById('reaction');
+            const dateInput = document.getElementById('recordDate');
+            if (!nameInput.value.trim()) {
+                alert('请输入食物名称！');
+                return;
+            }
+            const newRecord = { id: Date.now().toString(), name: nameInput.value.trim(), type: selectedType, reaction: reactionInput.value, date: dateInput.value };
+            foodLogs.push(newRecord);
+            localStorage.setItem('babyFoodLogs', JSON.stringify(foodLogs));
+            nameInput.value = '';
+            reactionInput.value = 'normal';
+            document.getElementById('recordDate').valueAsDate = new Date();
+            renderLogs();
+        }
+        function deleteRecord(id) {
+            if (confirm('确定要删除这条记录吗？')) {
+                foodLogs = foodLogs.filter(log => log.id !== id);
+                localStorage.setItem('babyFoodLogs', JSON.stringify(foodLogs));
+                renderLogs();
+            }
+        }
+        function escapeHtml(text) {
+            return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+        renderLogs();
+    </script>
+</body>
+</html>
